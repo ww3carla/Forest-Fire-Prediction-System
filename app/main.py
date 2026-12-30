@@ -1,6 +1,8 @@
 import os
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 import joblib
 import numpy as np
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +20,7 @@ app.add_middleware(
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "..", "models", "fire_model.pkl")
 
+model = None
 try:
     model = joblib.load(MODEL_PATH)
     print(f"Model loaded successfully from: {MODEL_PATH}")
@@ -25,11 +28,22 @@ except Exception as e:
     print(f"Error loading model: {e}")
 
 class PredictionInput(BaseModel):
-    temp: float
-    wind: float
-    humidity: float
-    vegetation: float = 0.5
-    soil_moisture: float = 0.3
+    # strict: "35" or true are rejected instead of being silently converted to numbers
+    model_config = ConfigDict(strict=True)
+
+    temp: float = Field(ge=-60, le=60, description="Air temperature, degrees Celsius")
+    wind: float = Field(ge=0, le=250, description="Wind speed, km/h (the unit used in training)")
+    humidity: float = Field(ge=0, le=100, description="Relative humidity, %")
+    # The current model ignores these two: they were constant in its training data.
+    vegetation: float = Field(default=0.5, ge=-1, le=1, description="NDVI; no effect on the current model")
+    soil_moisture: float = Field(default=0.3, ge=0, le=1, description="Fraction 0-1; no effect on the current model")
+
+@app.exception_handler(RequestValidationError)
+def validation_error(request, exc):
+    # The default handler echoes the received value; NaN/Infinity cannot be
+    # written as JSON, so it would answer 500 instead of 422.
+    errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 @app.get("/")
 def read_root():
@@ -41,6 +55,9 @@ def read_root():
 
 @app.post("/predict")
 def predict(data: PredictionInput):
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model is not loaded")
+
     features = np.array([[data.temp, data.wind, data.humidity, data.vegetation, data.soil_moisture]])
 
     prediction = model.predict(features)[0]
