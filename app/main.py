@@ -1,6 +1,6 @@
 import json
 import os
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 from fastapi import FastAPI, HTTPException, Query
@@ -85,11 +85,17 @@ def weather(city: str = Query(min_length=1, max_length=100)):
     except HTTPError as e:
         if e.code == 404:
             raise HTTPException(status_code=404, detail="City not found") from None
-        # Only the status is logged: the URL contains the key.
-        print(f"OpenWeather answered with status {e.code}")
+        # Report only the status: the URL contains the key.
+        if e.code == 401:
+            reason = "OpenWeather rejected the API key"
+        else:
+            reason = f"OpenWeather answered with status {e.code}"
+    except URLError as e:
+        reason = f"Could not connect to OpenWeather ({type(e.reason).__name__})"
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
-        print(f"OpenWeather request failed: {type(e).__name__}")
-    raise HTTPException(status_code=502, detail="Weather service is unavailable")
+        reason = f"OpenWeather request failed ({type(e).__name__})"
+    print(reason, flush=True)
+    raise HTTPException(status_code=502, detail=reason)
 
 @app.post("/predict")
 def predict(data: PredictionInput):
