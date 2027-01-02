@@ -63,7 +63,7 @@ The key is read from the `OPENWEATHER_API_KEY` environment variable (a secret on
 |---|---|
 | 404 | City not found |
 | 422 | City missing, empty or longer than 100 characters |
-| 502 | OpenWeather is unavailable or refused the request |
+| 502 | OpenWeather is unavailable or refused the request; `detail` gives the reason |
 | 503 | `OPENWEATHER_API_KEY` is not set |
 
 `wind` is in m/s, while `/predict` expects km/h: multiply it by 3.6.

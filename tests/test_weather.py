@@ -70,18 +70,19 @@ def test_missing_key_returns_503(client, openweather, monkeypatch):
     assert urls == []
 
 
-@pytest.mark.parametrize("failure, status", [
-    (HTTPError(f"https://x/?appid={KEY}", 404, "Not Found", {}, None), 404),
-    (HTTPError(f"https://x/?appid={KEY}", 401, "Unauthorized", {}, None), 502),
-    (HTTPError(f"https://x/?appid={KEY}", 429, "Too Many Requests", {}, None), 502),
-    (URLError("no network"), 502),
-    (TimeoutError(), 502),
-    (b"not json", 502),
-    (b"{}", 502),
+@pytest.mark.parametrize("failure, status, detail", [
+    (HTTPError(f"https://x/?appid={KEY}", 404, "Not Found", {}, None), 404, "City not found"),
+    (HTTPError(f"https://x/?appid={KEY}", 401, "Unauthorized", {}, None), 502, "OpenWeather rejected the API key"),
+    (HTTPError(f"https://x/?appid={KEY}", 429, "Too Many Requests", {}, None), 502, "OpenWeather answered with status 429"),
+    (URLError(ConnectionRefusedError()), 502, "Could not connect to OpenWeather (ConnectionRefusedError)"),
+    (TimeoutError(), 502, "OpenWeather request failed (TimeoutError)"),
+    (b"not json", 502, "OpenWeather request failed (JSONDecodeError)"),
+    (b"{}", 502, "OpenWeather request failed (KeyError)"),
 ])
-def test_failures_are_reported_without_leaking_the_key(client, openweather, capsys, failure, status):
+def test_failures_are_reported_without_leaking_the_key(client, openweather, capsys, failure, status, detail):
     openweather(failure)
     response = client.get("/weather", params={"city": "Cluj"})
     assert response.status_code == status
+    assert response.json()["detail"] == detail
     assert KEY not in response.text
     assert KEY not in capsys.readouterr().out
