@@ -1,5 +1,9 @@
+import json
 import os
-from fastapi import FastAPI, HTTPException
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -19,6 +23,7 @@ app.add_middleware(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "..", "models", "fire_model.pkl")
+WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 model = None
 try:
@@ -52,6 +57,39 @@ def read_root():
         "message": "Wildfire Prediction API is running",
         "version": "2.0.0"
     }
+
+@app.get("/weather")
+def weather(city: str = Query(min_length=1, max_length=100)):
+    """Current weather for a city. Keeps the OpenWeather key on the server."""
+    if not city.strip():
+        raise HTTPException(status_code=422, detail="City is empty")
+    key = os.environ.get("OPENWEATHER_API_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=503, detail="Weather service is not configured")
+
+    # metric: temperature in degrees Celsius, wind in m/s
+    query = urlencode({"q": city.strip(), "units": "metric", "appid": key})
+    try:
+        with urlopen(f"{WEATHER_URL}?{query}", timeout=10) as response:
+            data = json.load(response)
+        return {
+            "temp": round(data["main"]["temp"], 1),
+            "wind": round(data["wind"]["speed"], 1),
+            "humidity": data["main"]["humidity"],
+            "city": data["name"],
+            "lat": data["coord"]["lat"],
+            "lon": data["coord"]["lon"],
+            "description": data["weather"][0]["description"],
+            "icon": data["weather"][0]["icon"],
+        }
+    except HTTPError as e:
+        if e.code == 404:
+            raise HTTPException(status_code=404, detail="City not found") from None
+        # Only the status is logged: the URL contains the key.
+        print(f"OpenWeather answered with status {e.code}")
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        print(f"OpenWeather request failed: {type(e).__name__}")
+    raise HTTPException(status_code=502, detail="Weather service is unavailable")
 
 @app.post("/predict")
 def predict(data: PredictionInput):
