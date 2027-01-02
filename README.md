@@ -100,7 +100,7 @@ Cause: the Morocco rows were the only ones with real values, but `clean_morocco_
 ## ⚠️ Known Limitations
 
 * **Labels:** 59,398 of the 59,406 global rows labelled 0 also have a fire radiative power above 0. Class 0 therefore seems to be another satellite detection, not a confirmed absence of fire.
-* **Wind unit:** the global training data has a median daily maximum wind of 15.6 (maximum 62.7), which fits km/h, not m/s. The frontend sends m/s from OpenWeather. Simulated on the test rows, sending m/s moves the score by 22 points on average and changes the status in 52.5% of cases.
+* **Wind unit:** the global training data has a median daily maximum wind of 15.6 (maximum 62.7), which fits km/h, not m/s. The frontend converts the m/s value from OpenWeather to km/h before calling the API; other clients must do the same. Simulated on the test rows, sending m/s moves the score by 22 points on average and changes the status in 52.5% of cases.
 * **Different measurements:** the global training data uses the daily mean temperature, daily maximum wind and daily minimum humidity, while the frontend sends current values.
 * **Mixed sources:** Portugal is only 517 of 119,375 rows, and its label means "burned area above 0".
 * **Morocco data cannot simply be added back:** it appears to use °F and NDVI multiplied by 10,000, so it needs unit conversion and a humidity column first.
