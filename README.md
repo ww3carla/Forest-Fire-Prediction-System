@@ -53,6 +53,21 @@ Response: Results are sent back to the React dashboard for visualization.
 
 Text such as `"30"`, booleans, `NaN` and `Infinity` are rejected. If the model file is missing, the API answers 503.
 
+## 🌦️ `GET /weather?city=...`
+
+Returns the current weather from OpenWeather: `temp` (°C), `wind` (m/s), `humidity`, `city`, `lat`, `lon`, `description` and `icon`. The OpenWeather key stays on the server, so it is never sent to the browser.
+
+The key is read from the `OPENWEATHER_API_KEY` environment variable (a secret on Hugging Face Spaces). Never commit it.
+
+| Status | Meaning |
+|---|---|
+| 404 | City not found |
+| 422 | City missing, empty or longer than 100 characters |
+| 502 | OpenWeather is unavailable or refused the request |
+| 503 | `OPENWEATHER_API_KEY` is not set |
+
+`wind` is in m/s, while `/predict` expects km/h: multiply it by 3.6.
+
 ## 📈 Model Evaluation
 
 **The model is only slightly better than chance and must not be used for real safety decisions.**
@@ -122,7 +137,7 @@ models/fire_model.pkl - The trained model (Git LFS).
 
 scripts/ - Data preparation, training and evaluation.
 
-tests/ - Tests for `/predict`.
+tests/ - Tests for `/predict` and `/weather`.
 
 requirements.txt - Python dependencies (FastAPI, Scikit-learn, etc.).
 
